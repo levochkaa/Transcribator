@@ -1,0 +1,107 @@
+name: Transcribator
+options:
+  bundleIdPrefix: com.levochkaa
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: ru
+  createIntermediateGroups: true
+# DEVELOPMENT_TEAM and TRANSCRIBATOR_SERVER_URL come from Local.xcconfig, which git ignores; see Config.xcconfig.
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Transcribator:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      # Icon Composer icon shared with the Mac app; made by scripts/make-icons.py.
+      - path: ../Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Transcribator
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        TranscribatorServerURL: $(TRANSCRIBATOR_SERVER_URL)
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSMicrophoneUsageDescription: Transcribator записывает голос и отправляет запись на ваш сервер для распознавания.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.levochkaa.Transcribator.iOS
+            CFBundleURLSchemes: [transcribator]
+    entitlements:
+      path: App/Transcribator.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.levochkaa.Transcribator]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.levochkaa.Transcribator.iOS
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: TranscribatorLiveActivity
+      - target: TranscribatorKeyboard
+  TranscribatorLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources: [LiveActivity, Shared]
+    info:
+      path: LiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: Transcribator
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.levochkaa.Transcribator.iOS.LiveActivity
+        # LiveActivityIntent.perform() runs in the app process; the extension only needs the intent types for buttons.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WIDGET_EXTENSION
+  TranscribatorKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - App/AppSettings.swift
+      - App/TranscriptionClient.swift
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Transcribator
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        TranscribatorServerURL: $(TRANSCRIBATOR_SERVER_URL)
+        # Keyboards cannot use AVAudioSession; the microphone is captured by WebKit for getUserMedia() in a hidden web view.
+        NSMicrophoneUsageDescription: Transcribator записывает голос и отправляет запись на ваш сервер для распознавания.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: ru-RU
+            # Full access gives the network and the App Group with the server address and token.
+            RequestsOpenAccess: true
+    entitlements:
+      path: Keyboard/TranscribatorKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.levochkaa.Transcribator]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.levochkaa.Transcribator.iOS.Keyboard

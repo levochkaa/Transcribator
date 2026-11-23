@@ -1,0 +1,10 @@
+.build/
+build/
+.swiftpm/
+.DS_Store
+.env
+# Local parts that stay out of the public repo: models outside the OpenAI API, the iOS team and server.
+/private/
+/Sources/TranscribatorCore/Private
+/server/private
+/iOS/Local.xcconfig

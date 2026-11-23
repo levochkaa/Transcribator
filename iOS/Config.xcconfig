@@ -1,0 +1,10 @@
+// Build settings for every configuration. Put your own values into Local.xcconfig next to this file
+// (git ignores it), for example:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   TRANSCRIBATOR_SERVER_URL = https:/$()/transcribe.example.com
+//
+// TRANSCRIBATOR_SERVER_URL is the server address the app starts with; `$()` keeps `//` from starting a comment.
+// Without it the app asks for the address in Settings.
+
+#include? "Local.xcconfig"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Transcribator HTTP server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Runs as root: post-processing uses root's Codex login in /root/.codex.
+ExecStart=/usr/bin/node /opt/transcribator/transcribator-server.mjs
+EnvironmentFile=/etc/transcribator/server.env
+Environment=HOME=/root
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
