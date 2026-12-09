@@ -48,7 +48,7 @@ public struct Pipeline: Sendable {
 
     public func run(_ audio: URL, progress: @Sendable (Stage) -> Void = { _ in }) async throws -> TranscriptionResult {
         // The API key is only needed when an API model is enabled.
-        let usesAPI = config.models.contains { ExtraTranscribers.named($0) == nil }
+        let usesAPI = config.activeModels.contains { ExtraTranscribers.named($0) == nil }
         let transcriber = usesAPI ? OpenAITranscriber(apiKey: try config.apiKey()) : nil
         let workDir = FileManager.default.temporaryDirectory.appendingPathComponent("transcribator-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: workDir) }
@@ -57,7 +57,7 @@ public struct Pipeline: Sendable {
         let chunks = try await AudioPreparer.prepare(audio, workDir: workDir)
 
         progress(.transcribing)
-        let models = config.models
+        let models = config.activeModels
         let language = config.language
         let hint = config.prompt
         let candidates = await withTaskGroup(of: (Int, Candidate).self) { group in

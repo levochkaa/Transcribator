@@ -160,7 +160,7 @@ func transcribe(_ url: URL, entry: URL?, options: Options) async throws -> Trans
         guard verbose else { return }
         switch stage {
         case .preparing: break
-        case .transcribing: log("Transcribing \(url.lastPathComponent) with \(config.models.joined(separator: ", "))…")
+        case .transcribing: log("Transcribing \(url.lastPathComponent) with \(config.activeModels.joined(separator: ", "))…")
         case .merging(let model): log("Merging \(url.lastPathComponent) with \(model)…")
         }
     }

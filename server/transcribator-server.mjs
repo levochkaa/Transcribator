@@ -52,8 +52,20 @@ const extraTranscriber = (model) => extras.transcribers.find((t) => t.model === 
 
 // MARK: - Settings shared with the Mac and iPhone apps
 
+/// Models OpenAI removes from the API, with the removal date: the Mac app's `Config.retiredModels`. From that date
+/// they are skipped even when enabled, so the settings need no edit. TODO: delete these models from the code after 2027-02-26.
+const retiredModels = { 'gpt-4o-transcribe': '2027-02-26T00:00:00Z', 'gpt-4o-mini-transcribe': '2027-02-26T00:00:00Z', 'whisper-1': '2027-02-26T00:00:00Z' };
+const isRetired = (model) => model in retiredModels && Date.now() >= Date.parse(retiredModels[model]);
+/// Used when every enabled model is retired.
+const fallbackModel = 'gpt-transcribe';
 /// The Mac app's `Config.knownModels`, in the order they are queried.
-const knownModels = ['gpt-transcribe', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1', ...extras.transcribers.map((t) => t.model)];
+const knownModels = () =>
+  ['gpt-transcribe', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1', ...extras.transcribers.map((t) => t.model)].filter((m) => !isRetired(m));
+/// Enabled models that are not retired, or `fallbackModel` when none remain. Everything that queries models uses this.
+function activeModels() {
+  const active = settings.models.filter((m) => !isRetired(m));
+  return active.length > 0 ? active : [fallbackModel];
+}
 const defaultSettings = {
   models: extras.defaultModels ?? ['gpt-transcribe'],
   language: null,
@@ -133,7 +145,9 @@ async function claudeLoggedIn() {
 async function settingsResponse() {
   const codexLogin = existsSync(config.codexAuthFile);
   const option = (id, available, note) => ({ id, available, note: available ? null : note });
-  const models = [...knownModels, ...settings.models.filter((m) => !knownModels.includes(m))].map((id) => {
+  const known = knownModels();
+  const active = activeModels();
+  const models = [...known, ...active.filter((m) => !known.includes(m))].map((id) => {
     const extra = extraTranscriber(id);
     if (!extra) return option(id, Boolean(config.apiKey), 'OPENAI_API_KEY is not set on the server.');
     const note = extra.unavailable();
@@ -144,7 +158,8 @@ async function settingsResponse() {
     option('claude', await claudeLoggedIn(), 'Claude Code is not logged in on the server.'),
     option('off', true),
   ];
-  return { settings, updatedAt: settingsUpdatedAt, options: { models, mergers } };
+  // The apps see the models actually queried, so a retired one drops out of the settings on their next change.
+  return { settings: { ...settings, models: active }, updatedAt: settingsUpdatedAt, options: { models, mergers } };
 }
 
 class HTTPError extends Error {
@@ -367,7 +382,7 @@ async function merge(candidates) {
 // MARK: - Pipeline
 
 async function pipeline(audio, { language, mergeEnabled }) {
-  const candidates = await Promise.all(settings.models.map((model) => transcribe(audio, model, language)));
+  const candidates = await Promise.all(activeModels().map((model) => transcribe(audio, model, language)));
   const succeeded = candidates.filter((c) => c.text !== null);
   if (succeeded.length === 0) throw new HTTPError(502, `All transcription models failed:\n${candidates.map((c) => c.error).join('\n')}`);
 
@@ -462,5 +477,5 @@ const server = http.createServer(async (req, res) => {
 await loadSettings();
 server.requestTimeout = 600_000;
 server.listen(config.port, config.host, () => {
-  console.log(`Listening on ${config.host}:${config.port}; models ${settings.models.join(', ')}; merger ${settings.merger}`);
+  console.log(`Listening on ${config.host}:${config.port}; models ${activeModels().join(', ')}; merger ${settings.merger}`);
 });

@@ -52,7 +52,30 @@ public struct Config: Codable, Sendable {
 
     public static let defaultModels = ["gpt-transcribe", "gpt-4o-transcribe", "whisper-1"]
     /// Models offered as toggles in the menu bar app, in the order they are queried.
-    public static let knownModels = ["gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"] + ExtraTranscribers.all.map(\.model)
+    /// Retired models are left out from their removal date.
+    public static var knownModels: [String] {
+        (["gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"] + ExtraTranscribers.all.map(\.model))
+            .filter { !isRetired($0) }
+    }
+
+    /// Models OpenAI removes from the API, with the removal date. From that date they are skipped even when enabled,
+    /// so the config needs no edit. TODO: delete these models from the code after 2027-02-26.
+    public static let retiredModels: [String: Date] = {
+        let removal = ISO8601DateFormatter().date(from: "2027-02-26T00:00:00Z")!
+        return ["gpt-4o-transcribe": removal, "gpt-4o-mini-transcribe": removal, "whisper-1": removal]
+    }()
+    /// Used when every enabled model is retired.
+    public static let fallbackModel = "gpt-transcribe"
+
+    public static func isRetired(_ model: String, at date: Date = Date()) -> Bool {
+        retiredModels[model].map { date >= $0 } ?? false
+    }
+
+    /// Enabled models that are not retired, or `fallbackModel` when none remain. Everything that queries models uses this.
+    public var activeModels: [String] {
+        let active = models.filter { !Self.isRetired($0) }
+        return active.isEmpty ? [Self.fallbackModel] : active
+    }
 
     /// Title of a model's toggle in the menu bar app.
     public static func title(of model: String) -> String {
@@ -142,11 +165,13 @@ public struct Config: Codable, Sendable {
     }
 
     /// Enables or disables a transcription model, keeping `knownModels` order. The last model cannot be disabled.
+    /// Retired models drop out of the list here.
     public mutating func setModel(_ model: String, enabled: Bool) {
-        var set = Set(models)
+        let current = activeModels
+        var set = Set(current)
         if enabled { set.insert(model) } else if set.count > 1 { set.remove(model) }
         let known = Self.knownModels.filter(set.contains)
-        models = known + models.filter { set.contains($0) && !Self.knownModels.contains($0) }
+        models = known + current.filter { set.contains($0) && !Self.knownModels.contains($0) }
     }
 
     public func apiKey() throws -> String {

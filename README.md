@@ -11,7 +11,7 @@ The app has two modes, switched in the menu:
 - **Batch** (default): record, then the model ensemble and post-processing. Most accurate; the text appears 5–10 s after you stop.
 - **Live**: streams the microphone to `gpt-live-transcribe` and types words into the focused field as you speak, about 1–1.5 s behind speech. There is no ensemble or post-processing, so it makes more recognition errors. When you stop, the final text also goes to the clipboard, and Retry Last Recording runs the saved audio through Batch.
 
-OpenAI is removing `whisper-1`, `gpt-4o-transcribe`, and `gpt-4o-mini-transcribe` from the API on 2027-02-26 and recommends `gpt-transcribe` or `gpt-live-transcribe` instead.
+OpenAI is removing `whisper-1`, `gpt-4o-transcribe`, and `gpt-4o-mini-transcribe` from the API on 2027-02-26 and recommends `gpt-transcribe` or `gpt-live-transcribe` instead. From that date the Mac app, the CLI, and the server skip these models even when the config enables them and hide their toggles; if no other model is enabled, they use `gpt-transcribe`. The config needs no edit.
 
 ## Install
 
@@ -59,7 +59,7 @@ transcribator sync                          # sync the shared settings with the 
 | `liveModel` | `gpt-live-transcribe` | Realtime transcription model for Live |
 | `liveDelay` | `high` | `minimal` to `xhigh`. `high` was slightly more accurate than `low` and only ~0.4 s later in testing |
 | `liveLanguages` | auto | Language hints for Live, e.g. `["ru", "en"]` |
-| `models` | `gpt-transcribe`, `gpt-4o-transcribe`, `whisper-1` | Enabled transcription models: any of these or `gpt-4o-mini-transcribe`. First model is the fallback if post-processing fails |
+| `models` | `gpt-transcribe`, `gpt-4o-transcribe`, `whisper-1` | Enabled transcription models: any of these or `gpt-4o-mini-transcribe`. First model is the fallback if post-processing fails. Models retired by OpenAI are skipped from their removal date |
 | `language` | auto | Language hint, e.g. `ru` |
 | `prompt` | none | Hint for the transcription models. A vocabulary list here made `gpt-transcribe` invent terms in testing |
 | `context` | none | Names and terms for the post-processing model only |

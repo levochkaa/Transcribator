@@ -426,7 +426,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if recorder.isRecording { return "Recording… press \(hotKey?.display ?? "Stop") to finish" }
         switch jobs.isEmpty ? nil : stage {
         case .preparing?: return "Preparing audio…"
-        case .transcribing?: return "Transcribing with \(config.models.count) models…"
+        case .transcribing?: return "Transcribing with \(config.activeModels.count) models…"
         case .merging(let model)?: return "Merging with \(model)…"
         case nil: break
         }
@@ -484,7 +484,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Mode.allCases.map { mode in
             toggle({ [unowned self] in
                 switch mode {
-                case .batch: "Batch — record, then \(config.models.count) models + post-processing"
+                case .batch: "Batch — record, then \(config.activeModels.count) models + post-processing"
                 case .live: "Live — \(config.liveModel) types while you speak"
                 }
             }, isOn: { [unowned self] in config.mode == mode }) { [unowned self] in
@@ -494,15 +494,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func modelItems() -> [NSMenuItem] {
-        let models = Config.knownModels + config.models.filter { !Config.knownModels.contains($0) }
+        let models = Config.knownModels + config.activeModels.filter { !Config.knownModels.contains($0) }
         return models.map { model in
             toggle(
                 { Config.title(of: model) },
-                isOn: { [unowned self] in config.models.contains(model) },
+                isOn: { [unowned self] in config.activeModels.contains(model) },
                 // At least one model has to stay on.
-                isEnabled: { [unowned self] in !(config.models == [model]) }
+                isEnabled: { [unowned self] in config.activeModels != [model] }
             ) { [unowned self] in
-                updateConfig { $0.setModel(model, enabled: !$0.models.contains(model)) }
+                updateConfig { $0.setModel(model, enabled: !$0.activeModels.contains(model)) }
             }
         }
     }
@@ -513,7 +513,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 switch merger {
                 case .codex: "\(mergerTitle(merger)) — \(config.codexModel) via Codex"
                 case .claude: "\(mergerTitle(merger)) — \(config.claudeModel) via Claude Code"
-                case .off: "Off — use \(config.models.first ?? "first model") as is"
+                case .off: "Off — use \(config.activeModels[0]) as is"
                 }
             }, isOn: { [unowned self] in config.merger == merger }) { [unowned self] in
                 updateConfig { $0.merger = merger }
