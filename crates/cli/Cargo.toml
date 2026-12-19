@@ -1,0 +1,23 @@
+[package]
+name = "transcribator"
+description = "Transcribator's CLI: voice to text with several models and a merge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "transcribator"
+path = "src/main.rs"
+
+[dependencies]
+transcribator-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+
+# The microphone (`record`, `live` without --file/--stdin) only on the Mac: Linux would need ALSA headers.
+[target.'cfg(target_os = "macos")'.dependencies]
+cpal = "0.16"
+hound = "3.5"

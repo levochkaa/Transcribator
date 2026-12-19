@@ -39,7 +39,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var syncError: String?
 
     private struct LiveRecording {
-        let session: LiveSession
+        let session: LiveCLI
         let microphone: LiveMicrophone
         let entry: URL
         let startedAt: Date
@@ -104,10 +104,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func syncOnce() async {
         do {
-            let report = try await SettingsSync.run()
+            let pulled = try await CLI.sync()
             syncError = nil
-            guard let report, !report.pulled.isEmpty else { return }
-            logger.notice("Sync: from the server: \(report.pulled.joined(separator: ", "), privacy: .public)")
+            guard !pulled.isEmpty else { return }
+            logger.notice("Sync: from the server: \(pulled.joined(separator: ", "), privacy: .public)")
             reloadConfig()
             refreshToggles()
         } catch {
@@ -183,16 +183,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             askedForTrust = true
             Paster.requestTrust()
         }
-        // Deltas arrive in order from the session; the main queue keeps that order, unlike separate Tasks.
-        let session = try LiveSession(config: config) { [weak self] delta in
+        // Deltas arrive in order from the CLI; the main queue keeps that order, unlike separate Tasks.
+        let session = try LiveCLI(entry: entry) { [weak self] delta in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.receiveLive(delta) } }
         }
         let microphone = LiveMicrophone()
-        await session.start()
         do {
             try microphone.start(savingTo: entry.appendingPathComponent("audio.m4a")) { session.append($0) }
         } catch {
-            await session.cancel()
+            session.cancel()
             throw error
         }
         liveText = ""
@@ -239,10 +238,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if live.types, text.hasPrefix(typed), text.count > typed.count {
             Paster.type(String(text.dropFirst(typed.count)))
         }
+        // The CLI saved the result in the entry and pruned the history.
         let candidate = Candidate(model: config.liveModel, text: text, seconds: Date().timeIntervalSince(live.startedAt))
         let result = TranscriptionResult(source: "microphone", text: text, candidates: [candidate], createdAt: Date())
-        History.save(result, in: live.entry)
-        History.prune(keeping: config.historyLimit)
         lastResult = result
         lastAudio = (live.entry.appendingPathComponent("audio.m4a"), live.entry)
         guard !text.isEmpty else {
@@ -261,7 +259,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             recordingTimer?.invalidate()
             recordingTimer = nil
             live.microphone.stop()
-            Task { await live.session.cancel() }
+            live.session.cancel()
             try? FileManager.default.removeItem(at: live.entry)
         }
         if recorder.isRecording {
@@ -286,14 +284,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let config = config
         jobs[id] = Task { [weak self] in
             do {
-                let result = try await Pipeline(config: config).run(audio) { stage in
+                // The CLI reads the same config.json, saves the result in the entry, and prunes the history.
+                let result = try await CLI.transcribe(audio, entry: entry) { stage in
                     Task { @MainActor in
                         self?.stage = stage
                         self?.updateIcon()
                     }
                 }
-                History.save(result, in: entry)
-                History.prune(keeping: config.historyLimit)
                 self?.deliver(result, paste: config.pasteResult)
             } catch is CancellationError {
             } catch {
@@ -426,7 +423,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if recorder.isRecording { return "Recording… press \(hotKey?.display ?? "Stop") to finish" }
         switch jobs.isEmpty ? nil : stage {
         case .preparing?: return "Preparing audio…"
-        case .transcribing?: return "Transcribing with \(config.activeModels.count) models…"
+        case .transcribing(let models)?: return models == 1 ? "Transcribing…" : "Transcribing with \(models) models…"
         case .merging(let model)?: return "Merging with \(model)…"
         case nil: break
         }

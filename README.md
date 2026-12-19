@@ -2,9 +2,9 @@
 
 Voice-to-text for macOS. Each recording goes in parallel to the enabled OpenAI transcription models (`gpt-transcribe`, `gpt-4o-transcribe`, `whisper-1` by default). Then a model on a subscription turns the transcripts into the final text: Luna (`gpt-6-luna` through `codex exec`) or Haiku (`claude-haiku-5-5` through `claude -p`). It picks the right variant where the models disagree, fixes misheard terms, and writes the speech as a clean prompt for an AI agent: no filler, plain sentences, requests in the imperative, with every detail and the speaker's own terms kept. This also runs when only one transcription model is enabled.
 
-- `transcribator` is the CLI.
-- `Transcribator.app` is a menu bar app. Press ⌥Space to start recording, press it again to stop. The text goes to the clipboard and is pasted into the active app. The menu toggles transcription models and switches post-processing between Luna, Haiku, and Off.
-- `server/` runs the same pipeline over HTTPS for the iPhone, with a shortcut for the Action Button. See [server/README.md](server/README.md).
+- `transcribator` is the CLI, in Rust (`crates/cli`). It runs on macOS and Linux and does all the work: transcription, post-processing, the live session, and the settings sync.
+- `Transcribator.app` is a menu bar app in Swift that records, shows the menu, and pastes; it calls the CLI bundled in it for everything else. Press ⌥Space to start recording, press it again to stop. The text goes to the clipboard and is pasted into the active app. The menu toggles transcription models and switches post-processing between Luna, Haiku, and Off.
+- `crates/server` runs the same pipeline (the shared crate `crates/core`) over HTTPS for the iPhone, with a shortcut for the Action Button. See [server/README.md](server/README.md).
 - `iOS/` is an iPhone app for that server: the Action Button starts recording in a Live Activity, and the text goes to the clipboard and history. See [iOS/README.md](iOS/README.md).
 
 The app has two modes, switched in the menu:
@@ -20,7 +20,7 @@ cp .env.example .env    # then put the key into OPENAI_API_KEY
 ./scripts/install.sh
 ```
 
-The script builds both targets, signs the app, installs it to `~/Applications/Transcribator.app`, links the CLI to `~/.local/bin/transcribator`, and launches the app. Signing uses `SIGN_IDENTITY` (from the environment or `SIGN_IDENTITY=` in `.env`), falling back to the single `Apple Development` identity in the keychain or ad-hoc signing. On first install, it writes `~/.config/transcribator/config.json` with `envFile` set to this checkout's `.env`.
+It needs Rust (`rustup`) and Xcode. The script builds the CLI with `cargo` and the app with SwiftPM, signs the app, installs it to `~/Applications/Transcribator.app`, links the CLI to `~/.local/bin/transcribator`, and launches the app. Signing uses `SIGN_IDENTITY` (from the environment or `SIGN_IDENTITY=` in `.env`), falling back to the single `Apple Development` identity in the keychain or ad-hoc signing. On first install, it writes `~/.config/transcribator/config.json` with `envFile` set to this checkout's `.env`.
 
 On first use macOS asks for:
 - Microphone access, to record.
@@ -32,7 +32,7 @@ The Mac and iPhone apps share the icon `Resources/AppIcon.icon` (Icon Composer f
 
 ## Linux
 
-`scripts/install-linux.sh` builds the CLI with a Swift toolchain (for example from [swiftly](https://www.swift.org/install/linux/)) and installs it to `~/.local/bin/transcribator`. Transcription, merge, `merge` and `sync` work as on the Mac; `record` and `live` need the Mac's microphone code and are not built. Install `ffmpeg` too: `chatgpt-dictation` uploads WebM like Codex Desktop, and its server answers 500 to a raw `.ogg`. The build runs unoptimized (`-Onone`): Swift 6.4.4's optimized Linux build crashes in the task group that collects the models' results.
+`scripts/install-linux.sh` builds the CLI with `cargo` and installs it to `~/.local/bin/transcribator`. Everything except the microphone works as on the Mac: `record` and `live` without `--file` or `--stdin` are macOS only. Install `ffmpeg` too: `chatgpt-dictation` uploads WebM like Codex Desktop, and its server answers 500 to a raw `.ogg`.
 
 ## CLI
 
@@ -48,8 +48,10 @@ transcribator merge -v --merger claude ~/Library/Application\ Support/Transcriba
 transcribator record                        # record from the microphone until Enter
 transcribator live                          # print text while you speak, Enter stops
 transcribator live --file voice.ogg         # stream a file at real-time speed through the same path
+transcribator live --stdin --json           # PCM16 24 kHz mono from stdin; deltas and the final text as JSON lines
 transcribator config                        # effective settings and sync status
 transcribator sync                          # sync the shared settings with the server now
+transcribator models                        # known models and their menu titles, as JSON
 ```
 
 ## Config

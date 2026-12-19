@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 # Runs as root: post-processing uses root's Codex login in /root/.codex.
-ExecStart=/usr/bin/node /opt/transcribator/transcribator-server.mjs
+ExecStart=/opt/transcribator/transcribator-server
 EnvironmentFile=/etc/transcribator/server.env
 Environment=HOME=/root
 Restart=on-failure

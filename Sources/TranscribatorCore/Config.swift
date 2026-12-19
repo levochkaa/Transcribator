@@ -19,7 +19,7 @@ public enum Mode: String, Codable, Sendable, CaseIterable {
 
 public struct Config: Codable, Sendable {
     public var mode: Mode
-    /// `.env` file with `OPENAI_API_KEY`. Used when the variable is not set in the environment.
+    /// `.env` file with `OPENAI_API_KEY`, read by the CLI when the variable is not set in the environment.
     public var envFile: String?
     /// Enabled transcription models, queried in parallel. The first one is the fallback when the merge fails.
     public var models: [String]
@@ -51,11 +51,10 @@ public struct Config: Codable, Sendable {
     public var syncToken: String?
 
     public static let defaultModels = ["gpt-transcribe", "gpt-4o-transcribe", "whisper-1"]
-    /// Models offered as toggles in the menu bar app, in the order they are queried.
+    /// Models offered as toggles in the menu bar app, in the order they are queried, from `transcribator models`.
     /// Retired models are left out from their removal date.
     public static var knownModels: [String] {
-        (["gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"] + ExtraTranscribers.all.map(\.model))
-            .filter { !isRetired($0) }
+        CLI.models.map(\.id).filter { !isRetired($0) }
     }
 
     /// Models OpenAI removes from the API, with the removal date. From that date they are skipped even when enabled,
@@ -79,7 +78,12 @@ public struct Config: Codable, Sendable {
 
     /// Title of a model's toggle in the menu bar app.
     public static func title(of model: String) -> String {
-        ExtraTranscribers.named(model)?.title ?? model
+        CLI.models.first { $0.id == model }?.title ?? model
+    }
+
+    /// Sync with the server is on when both `syncURL` and `syncToken` are set.
+    public var syncEnabled: Bool {
+        !(syncURL ?? "").isEmpty && !(syncToken ?? "").isEmpty
     }
 
     public init() {
@@ -173,60 +177,17 @@ public struct Config: Codable, Sendable {
         let known = Self.knownModels.filter(set.contains)
         models = known + current.filter { set.contains($0) && !Self.knownModels.contains($0) }
     }
-
-    public func apiKey() throws -> String {
-        if let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty {
-            return key
-        }
-        guard let envFile else {
-            throw TranscribatorError.config("OPENAI_API_KEY is not set. Export it or set envFile in \(Self.fileURL.path).")
-        }
-        let path = (envFile as NSString).expandingTildeInPath
-        guard let contents = try? String(contentsOfFile: path, encoding: .utf8) else {
-            throw TranscribatorError.config("Cannot read envFile \(path).")
-        }
-        guard let key = Self.parseEnv(contents)["OPENAI_API_KEY"], !key.isEmpty else {
-            throw TranscribatorError.config("OPENAI_API_KEY is missing in \(path).")
-        }
-        return key
-    }
-
-    static func parseEnv(_ contents: String) -> [String: String] {
-        var result: [String: String] = [:]
-        for rawLine in contents.split(whereSeparator: \.isNewline) {
-            var line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-            if line.hasPrefix("export ") { line.removeFirst("export ".count) }
-            guard let eq = line.firstIndex(of: "=") else { continue }
-            let key = line[..<eq].trimmingCharacters(in: .whitespaces)
-            var value = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-            if value.count >= 2, let first = value.first, first == value.last, first == "\"" || first == "'" {
-                value = String(value.dropFirst().dropLast())
-            }
-            result[key] = value
-        }
-        return result
-    }
 }
 
 public enum TranscribatorError: LocalizedError {
     case config(String)
-    case api(model: String, status: Int, message: String)
-    case merge(String)
     case audio(String)
-    case sync(String)
-    case allModelsFailed([String])
+    /// The CLI failed; the message is its error output.
+    case cli(String)
 
     public var errorDescription: String? {
         switch self {
-        case .config(let message), .merge(let message), .audio(let message):
-            return message
-        case .sync(let message):
-            return "Sync: \(message)"
-        case .api(let model, let status, let message):
-            return "\(model): HTTP \(status): \(message)"
-        case .allModelsFailed(let errors):
-            return "All transcription models failed:\n" + errors.joined(separator: "\n")
+        case .config(let message), .audio(let message), .cli(let message): return message
         }
     }
 }

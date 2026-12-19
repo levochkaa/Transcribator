@@ -1,6 +1,6 @@
 # Transcribator server
 
-Runs the same pipeline as the Mac app over HTTPS for the iPhone: enabled transcription models in parallel, then post-processing with Luna (`codex exec`) or Haiku (`claude -p`) using the server's subscription login. Defaults to `gpt-transcribe`, then Luna. Single Node 22 file, no dependencies.
+Runs the same pipeline as the Mac app over HTTPS for the iPhone: enabled transcription models in parallel, then post-processing with Luna (`codex exec`) or Haiku (`claude -p`) using the server's subscription login. Defaults to `gpt-transcribe`, then Luna. A Rust binary (`crates/server`) sharing the pipeline crate with the CLI.
 
 The server keeps the shared settings: models, post-processing, language, prompt, and context. The Mac app, the iPhone app, and the shortcut all use them, and the apps change them through `/settings`.
 
@@ -10,7 +10,7 @@ The server keeps the shared settings: models, post-processing, language, prompt,
 
 | Query | Meaning |
 | --- | --- |
-| `merge=0` | Skip post-processing and return the first model's transcript |
+| `merge=0` | Skip post-processing: only the first model runs, and its transcript is returned |
 | `language=ru` | Language hint for the transcription models, instead of the one in the settings |
 | `format=json` | JSON instead of plain text, also with `Accept: application/json` |
 
@@ -25,7 +25,7 @@ In testing, `gpt-transcribe` took 0.8–2.6 s; Luna added ~6 s, mostly `codex ex
 ## Setup
 
 1. Create `/etc/transcribator/server.env` from `server.env.example`, `chmod 600`.
-2. Deploy: `TRANSCRIBATOR_SERVER=root@host ./scripts/deploy-server.sh`. It installs the script to `/opt/transcribator`, the unit to `/etc/systemd/system/transcribator.service`, and restarts it.
+2. Deploy: `TRANSCRIBATOR_SERVER=root@host ./scripts/deploy-server.sh` (`TRANSCRIBATOR_SSH_KEY` for a key file). It builds the server for Linux x86_64 (here on Linux; on a Mac on `TRANSCRIBATOR_BUILD_HOST`, an SSH host with `rustup`, default `wsl`), installs it to `/opt/transcribator/transcribator-server`, the unit to `/etc/systemd/system/transcribator.service`, and restarts it.
 3. Add a Caddy site that proxies `/transcribe`, `/settings`, and `/health` to `127.0.0.1:8796`, with `request_body { max_size 26MB }`.
 
 The service runs as root because it uses root's Codex login in `/root/.codex`. For Haiku, install Claude Code as root (`curl -fsSL https://claude.ai/install.sh | bash`), run `claude setup-token` on any machine with a browser, put the token into `server.env` as `CLAUDE_CODE_OAUTH_TOKEN`, and restart the service. The token is valid for a year. Then pick Haiku in either app.

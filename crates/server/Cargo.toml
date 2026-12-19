@@ -1,0 +1,19 @@
+[package]
+name = "transcribator-server"
+description = "Transcribator's HTTP server: POST audio, get the merged text back."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+transcribator-core.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+uuid.workspace = true
+axum = { version = "0.8", features = ["multipart"] }
+subtle = "2"
+multer = "3"
+bytes = "1"

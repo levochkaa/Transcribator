@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds Transcribator.app, installs it to ~/Applications, links the CLI to ~/.local/bin, and relaunches the app.
+# Builds Transcribator.app with the Rust CLI inside, installs it to ~/Applications, links the CLI to ~/.local/bin,
+# and relaunches the app. Needs Rust (rustup) and Xcode.
 set -euo pipefail
 
 cd "${0:A:h}/.."
@@ -18,7 +19,8 @@ if [[ -z "${SIGN_IDENTITY:-}" ]]; then
 fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
-swift build -c release --product transcribator
+# The CLI is Rust (crates/cli); the menu bar app calls it for every transcription, merge, live session and sync.
+cargo build --release -p transcribator
 swift build -c release --product TranscribatorBar
 BUILD_DIR="$(swift build -c release --show-bin-path)"
 
@@ -27,7 +29,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BUILD_DIR/TranscribatorBar" "$APP/Contents/MacOS/$APP_NAME"
 # The file system is case-insensitive, so the CLI cannot sit next to the app binary.
-cp "$BUILD_DIR/transcribator" "$APP/Contents/Helpers/transcribator"
+cp target/release/transcribator "$APP/Contents/Helpers/transcribator"
 # Compiles the Icon Composer icon (made by scripts/make-icons.py) into Assets.car for macOS 26
 # and AppIcon.icns for older systems.
 xcrun actool Resources/AppIcon.icon --compile "$APP/Contents/Resources" --platform macosx \
