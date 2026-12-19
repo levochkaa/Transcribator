@@ -17,8 +17,15 @@ protocol ExtraTranscriberProvider: NSObject {
 }
 
 enum ExtraTranscribers {
+    /// Without the Objective-C runtime (Linux) the class has no `@objc` name, only its module-qualified one.
+    #if canImport(ObjectiveC)
+    private static let className = "TranscribatorExtraModels"
+    #else
+    private static let className = "TranscribatorCore.TranscribatorExtraModels"
+    #endif
+
     static let all: [any ExtraTranscriber] =
-        (NSClassFromString("TranscribatorExtraModels") as? any ExtraTranscriberProvider.Type)?.transcribers ?? []
+        (NSClassFromString(className) as? any ExtraTranscriberProvider.Type)?.transcribers ?? []
 
     static func named(_ model: String) -> (any ExtraTranscriber)? {
         all.first { $0.model == model }

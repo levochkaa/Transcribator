@@ -1,5 +1,8 @@
+#if canImport(AVFoundation)
 import AVFoundation
 import os
+#endif
+import Foundation
 import TranscribatorCore
 
 let usage = """
@@ -22,7 +25,7 @@ Options:
   -p, --prompt TEXT    Hint for the transcription models (can bias them toward wrong words)
   -x, --context TEXT   Vocabulary and context for the merge model only
       --merger NAME    codex, claude, or off (default: codex)
-      --no-merge       Same as --merger off: print the first model's transcript
+      --no-merge       Same as --merger off: run only the first enabled model, as is
       --merge-model M  Model for the selected merger (defaults: gpt-6-luna, claude-haiku-5-5)
       --effort LEVEL   Reasoning effort for the merge (default: medium)
   -v, --verbose        Print each model's transcript and timings to stderr
@@ -210,6 +213,7 @@ func output(_ results: [(String, Result<TranscriptionResult, Error>)], options: 
     exit(failed ? 1 : 0)
 }
 
+#if canImport(AVFoundation)
 if options.command == "record" {
     guard await Recorder.requestAccess() else { fail("microphone access denied. Allow it for your terminal in System Settings → Privacy & Security → Microphone.") }
     let entry: URL
@@ -284,6 +288,11 @@ if options.command == "live" {
         fail(error.localizedDescription)
     }
 }
+#else
+if options.command == "record" || options.command == "live" {
+    fail("\(options.command) needs the microphone, which this build has only on macOS")
+}
+#endif
 
 guard !options.files.isEmpty else { print(usage); exit(1) }
 
@@ -308,14 +317,16 @@ if options.command == "merge" {
 let urls = options.files.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
 for url in urls where !FileManager.default.fileExists(atPath: url.path) { fail("no such file: \(url.path)") }
 
-let results = await withTaskGroup(of: (Int, Result<TranscriptionResult, Error>).self) { group in
+// Each task returns its file's name: on Linux, reading the top-level `urls` after the group crashed.
+let results = await withTaskGroup(of: (Int, String, Result<TranscriptionResult, Error>).self) { group in
     for (index, url) in urls.enumerated() {
+        let name = url.lastPathComponent
         group.addTask {
-            do { return (index, .success(try await transcribe(url, entry: nil, options: options))) } catch { return (index, .failure(error)) }
+            do { return (index, name, .success(try await transcribe(url, entry: nil, options: options))) } catch { return (index, name, .failure(error)) }
         }
     }
-    var results: [(Int, Result<TranscriptionResult, Error>)] = []
-    for await result in group { results.append(result) }
-    return results.sorted { $0.0 < $1.0 }.map { (urls[$0.0].lastPathComponent, $0.1) }
+    var collected: [(Int, String, Result<TranscriptionResult, Error>)] = []
+    for await result in group { collected.append(result) }
+    return collected.sorted { $0.0 < $1.0 }.map { ($0.1, $0.2) }
 }
 output(results, options: options)

@@ -57,7 +57,8 @@ public struct Pipeline: Sendable {
         let chunks = try await AudioPreparer.prepare(audio, workDir: workDir)
 
         progress(.transcribing)
-        let models = config.activeModels
+        // Without a merge only the first transcript is used, so the other models would be wasted.
+        let models = config.merger == .off ? Array(config.activeModels.prefix(1)) : config.activeModels
         let language = config.language
         let hint = config.prompt
         let candidates = await withTaskGroup(of: (Int, Candidate).self) { group in

@@ -1,3 +1,5 @@
+// Microphone and audio-engine code: macOS only (record and live).
+#if canImport(AVFoundation)
 import AVFoundation
 import os
 
@@ -233,3 +235,4 @@ public final class LiveMicrophone: @unchecked Sendable {
         input = nil
     }
 }
+#endif

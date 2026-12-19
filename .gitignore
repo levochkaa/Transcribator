@@ -8,3 +8,4 @@ build/
 /Sources/TranscribatorCore/Private
 /server/private
 /iOS/Local.xcconfig
+/.build-linux/

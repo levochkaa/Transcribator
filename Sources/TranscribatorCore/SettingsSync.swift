@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Transcription settings shared through the server by the Mac, the iPhone app, and the Shortcut.
 /// The rest of `Config` stays local.

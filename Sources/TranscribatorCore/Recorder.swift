@@ -1,3 +1,5 @@
+// Microphone and audio-engine code: macOS only (record and live).
+#if canImport(AVFoundation)
 import AVFoundation
 
 /// Records the default input device to AAC mono 16 kHz, the rate the transcription models use.
@@ -54,3 +56,4 @@ public final class Recorder {
         return (url, duration)
     }
 }
+#endif

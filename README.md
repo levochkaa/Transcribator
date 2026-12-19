@@ -30,13 +30,17 @@ Requirements: Codex CLI logged in to ChatGPT for Luna, Claude Code logged in to 
 
 The Mac and iPhone apps share the icon `Resources/AppIcon.icon` (Icon Composer format). `scripts/make-icons.py` builds it from `Resources/AppIcon-source.png`; run it after changing the source.
 
+## Linux
+
+`scripts/install-linux.sh` builds the CLI with a Swift toolchain (for example from [swiftly](https://www.swift.org/install/linux/)) and installs it to `~/.local/bin/transcribator`. Transcription, merge, `merge` and `sync` work as on the Mac; `record` and `live` need the Mac's microphone code and are not built. Install `ffmpeg` too: `chatgpt-dictation` uploads WebM like Codex Desktop, and its server answers 500 to a raw `.ogg`. The build runs unoptimized (`-Onone`): Swift 6.4.4's optimized Linux build crashes in the task group that collects the models' results.
+
 ## CLI
 
 ```sh
 transcribator voice.ogg                     # final text to stdout
 transcribator -v a.ogg b.ogg c.ogg          # several files in parallel; -v prints each model's transcript and merge usage
 transcribator --merger claude voice.ogg     # post-process with Haiku instead of Luna
-transcribator --no-merge voice.ogg          # print the first model's transcript as is
+transcribator --no-merge voice.ogg          # run only the first enabled model, no post-processing
 transcribator -m gpt-transcribe voice.ogg   # one transcription model, still post-processed
 transcribator --json voice.ogg              # all candidates, timings, and merge usage
 transcribator merge -v --merger claude ~/Library/Application\ Support/Transcribator/history/<entry>

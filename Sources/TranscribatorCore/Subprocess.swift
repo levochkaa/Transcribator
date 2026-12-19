@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 struct SubprocessResult: Sendable {
     var status: Int32
@@ -35,7 +34,7 @@ enum Subprocess {
             try? err.close()
         }
 
-        let timedOut = OSAllocatedUnfairLock(initialState: false)
+        let timedOut = Locked(false)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
